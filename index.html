@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced To-Do List App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+    <style>
+        .task-item {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .task-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+        .priority-high { border-left: 4px solid #ef4444; }
+        .priority-medium { border-left: 4px solid #f59e0b; }
+        .priority-low { border-left: 4px solid #10b981; }
+        .category-work { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .category-personal { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
+        .category-shopping { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
+        .category-health { background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); }
+        .fade-in { animation: fadeIn 0.5s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .slide-up { animation: slideUp 0.3s ease-out; }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+        .dark .bg-gradient-to-br { background: linear-gradient(135deg, #1f2937 0%, #111827 100%); }
+    </style>
+</head>
+<body class="min-h-screen py-8 transition-colors duration-300" :class="darkMode ? 'dark bg-gray-900' : 'bg-gradient-to-br from-blue-50 to-indigo-100'" x-data="themeManager()">
+    <div class="container mx-auto px-4 max-w-4xl">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <h1 class="text-4xl font-bold mb-4 bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">Advanced To-Do List</h1>
+            <div class="flex justify-center items-center space-x-4">
+                <button @click="toggleTheme()" class="p-2 rounded-lg transition-colors" :class="darkMode ? 'bg-gray-800 text-yellow-400 hover:bg-gray-700' : 'bg-white text-gray-600 hover:bg-gray-100'">
+                    <svg x-show="!darkMode" class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
+                        <path fill-rule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" clip-rule="evenodd"></path>
+                    </svg>
+                    <svg x-show="darkMode" class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
+                        <path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+        
+        <div x-data="todoApp()" class="rounded-xl shadow-2xl p-8 transition-colors" :class="darkMode ? 'bg-gray-800' : 'bg-white'">
+            <!-- Statistics Dashboard -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+                <div class="p-4 rounded-lg" :class="darkMode ? 'bg-gray-700' : 'bg-blue-50'">
+                    <div class="text-2xl font-bold" :class="darkMode ? 'text-blue-400' : 'text-blue-600'" x-text="tasks.length"></div>
+                    <div class="text-sm" :class="darkMode ? 'text-gray-300' : 'text-gray-600'">Total Tasks</div>
+                </div>
+                <div class="p-4 rounded-lg" :class="darkMode ? 'bg-gray-700' : 'bg-green-50'">
+                    <div class="text-2xl font-bold" :class="darkMode ? 'text-green-400' : 'text-green-600'" x-text="completedTasks"></div>
+                    <div class="text-sm" :class="darkMode ? 'text-gray-300' : 'text-gray-600'">Completed</div>
+                </div>
+                <div class="p-4 rounded-lg" :class="darkMode ? 'bg-gray-700' : 'bg-yellow-50'">
+                    <div class="text-2xl font-bold" :class="darkMode ? 'text-yellow-400' : 'text-yellow-600'" x-text="pendingTasks"></div>
+                    <div class="text-sm" :class="darkMode ? 'text-gray-300' : 'text-gray-600'">Pending</div>
+                </div>
+                <div class="p-4 rounded-lg" :class="darkMode ? 'bg-gray-700' : 'bg-purple-50'">
+                    <div class="text-2xl font-bold" :class="darkMode ? 'text-purple-400' : 'text-purple-600'" x-text="completionRate + '%'"></div>
+                    <div class="text-sm" :class="darkMode ? 'text-gray-300' : 'text-gray-600'">Completion Rate</div>
+                </div>
+            </div>
+
+            <!-- Add Task Form -->
+            <form @submit.prevent="addTask()" class="mb-8">
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                    <input 
+                        type="text" 
+                        x-model="newTask" 
+                        placeholder="Add a new task..." 
+                        class="md:col-span-5 px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                        :class="darkMode ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400' : 'bg-white border-gray-300'"
+                        required
+                    >
+                    <select x-model="newTaskCategory" class="md:col-span-2 px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all" :class="darkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'">
+                        <option value="work">Work</option>
+                        <option value="personal">Personal</option>
+                        <option value="shopping">Shopping</option>
+                        <option value="health">Health</option>
+                    </select>
+                    <select x-model="newTaskPriority" class="md:col-span-2 px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all" :class="darkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'">
+                        <option value="low">Low Priority</option>
+                        <option value="medium">Medium Priority</option>
+                        <option value="high">High Priority</option>
+                    </select>
+                    <input 
+                        type="date" 
+                        x-model="newTaskDueDate" 
+                        class="md:col-span-2 px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                        :class="darkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'"
+                    >
+                    <button 
+                        type="submit" 
+                        class="md:col-span-1 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white px-6 py-3 rounded-lg transition-all duration-200 transform hover:scale-105 shadow-lg"
+                    >
+                        Add
+                    </button>
+                </div>
+            </form>
+
+            <!-- Search and Filter -->
+            <div class="mb-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+                <input 
+                    type="text" 
+                    x-model="searchQuery" 
+                    placeholder="Search tasks..." 
+                    class="px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                    :class="darkMode ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400' : 'bg-white border-gray-300'"
+                >
+                <select x-model="filterCategory" class="px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all" :class="darkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'">
+                    <option value="">All Categories</option>
+                    <option value="work">Work</option>
+                    <option value="personal">Personal</option>
+                    <option value="shopping">Shopping</option>
+                    <option value="health">Health</option>
+                </select>
+                <select x-model="filterStatus" class="px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all" :class="darkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'">
+                    <option value="">All Tasks</option>
+                    <option value="pending">Pending</option>
+                    <option value="completed">Completed</option>
+                </select>
+            </div>
+
+            <!-- Task List -->
+            <div class="space-y-3" id="task-list">
+                <template x-for="(task, index) in filteredTasks" :key="task.id">
+                    <div class="task-item p-4 rounded-lg shadow-md transition-all duration-300 fade-in" 
+                         :class="[
+                             darkMode ? 'bg-gray-700' : 'bg-gray-50',
+                             'priority-' + task.priority,
+                             task.completed ? 'opacity-75' : ''
+                         ]">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center flex-1 mr-4">
+                                <div class="drag-handle cursor-move mr-3 p-1 rounded" :class="darkMode ? 'text-gray-400 hover:text-gray-300' : 'text-gray-500 hover:text-gray-600'">
+                                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                        <path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z"></path>
+                                    </svg>
+                                </div>
+                                <input 
+                                    type="checkbox" 
+                                    x-model="task.completed"
+                                    @change="saveTasks()"
+                                    class="mr-3 h-5 w-5 text-blue-600 focus:ring-blue-500 border-gray-300 rounded transition-all"
+                                >
+                                <div class="flex-1">
+                                    <div class="flex items-center space-x-2 mb-1">
+                                        <span 
+                                            x-text="task.text" 
+                                            :class="{
+                                                'line-through': task.completed,
+                                                'text-gray-500': task.completed && !darkMode,
+                                                'text-gray-400': task.completed && darkMode,
+                                                'text-gray-800': !task.completed && !darkMode,
+                                                'text-white': !task.completed && darkMode
+                                            }"
+                                            class="font-medium"
+                                        ></span>
+                                        <span class="px-2 py-1 text-xs rounded-full text-white category-" :class="'category-' + task.category" x-text="task.category"></span>
+                                        <span class="px-2 py-1 text-xs rounded-full" 
+                                              :class="{
+                                                  'bg-red-100 text-red-800': task.priority === 'high' && !darkMode,
+                                                  'bg-red-900 text-red-200': task.priority === 'high' && darkMode,
+                                                  'bg-yellow-100 text-yellow-800': task.priority === 'medium' && !darkMode,
+                                                  'bg-yellow-900 text-yellow-200': task.priority === 'medium' && darkMode,
+                                                  'bg-green-100 text-green-800': task.priority === 'low' && !darkMode,
+                                                  'bg-green-900 text-green-200': task.priority === 'low' && darkMode
+                                              }" 
+                                              x-text="task.priority"></span>
+                                    </div>
+                                    <div class="text-sm" :class="darkMode ? 'text-gray-400' : 'text-gray-600'" x-show="task.dueDate">
+                                        Due: <span x-text="formatDate(task.dueDate)"></span>
+                                        <span x-show="isOverdue(task.dueDate) && !task.completed" class="text-red-500 font-semibold ml-2">OVERDUE</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flex space-x-2">
+                                <button 
+                                    @click="editTask(index)"
+                                    class="p-2 rounded transition-all duration-200 hover:scale-110"
+                                    :class="darkMode ? 'text-yellow-400 hover:text-yellow-300 hover:bg-gray-600' : 'text-yellow-500 hover:text-yellow-600 hover:bg-yellow-50'"
+                                    title="Edit task"
+                                >
+                                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                    </svg>
+                                </button>
+                                <button 
+                                    @click="deleteTask(index)"
+                                    class="p-2 rounded transition-all duration-200 hover:scale-110"
+                                    :class="darkMode ? 'text-red-400 hover:text-red-300 hover:bg-gray-600' : 'text-red-500 hover:text-red-600 hover:bg-red-50'"
+                                    title="Delete task"
+                                >
+                                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+                
+                <!-- Empty State -->
+                <div x-show="filteredTasks.length === 0" class="text-center py-12">
+                    <div class="text-6xl mb-4">📝</div>
+                    <p class="text-xl mb-2" :class="darkMode ? 'text-gray-300' : 'text-gray-600'">No tasks found</p>
+                    <p class="text-sm" :class="darkMode ? 'text-gray-400' : 'text-gray-500'">Add a task to get started or adjust your filters!</p>
+                </div>
+            </div>
+
+            <!-- Export/Import Section -->
+            <div class="mt-8 pt-6 border-t" :class="darkMode ? 'border-gray-600' : 'border-gray-200'">
+                <div class="flex flex-wrap gap-4 justify-center">
+                    <button @click="exportTasks()" class="px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg transition-all duration-200 transform hover:scale-105">
+                        Export Tasks
+                    </button>
+                    <input type="file" @change="importTasks($event)" accept=".json" class="hidden" id="import-file">
+                    <button @click="$el.previousElementSibling.click()" class="px-4 py-2 bg-purple-500 hover:bg-purple-600 text-white rounded-lg transition-all duration-200 transform hover:scale-105">
+                        Import Tasks
+                    </button>
+                    <button @click="clearAllTasks()" class="px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg transition-all duration-200 transform hover:scale-105">
+                        Clear All
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Keyboard Shortcuts Help -->
+        <div class="mt-6 text-center">
+            <button @click="showShortcuts = !showShortcuts" class="text-sm" :class="darkMode ? 'text-gray-400 hover:text-gray-300' : 'text-gray-600 hover:text-gray-700'">
+                Keyboard Shortcuts
+            </button>
+            <div x-show="showShortcuts" class="mt-4 p-4 rounded-lg" :class="darkMode ? 'bg-gray-800' : 'bg-white'">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm" :class="darkMode ? 'text-gray-300' : 'text-gray-600'">
+                    <div><kbd class="px-2 py-1 bg-gray-200 dark:bg-gray-700 rounded">Ctrl+Enter</kbd> Add Task</div>
+                    <div><kbd class="px-2 py-1 bg-gray-200 dark:bg-gray-700 rounded">Ctrl+/</kbd> Search</div>
+                    <div><kbd class="px-2 py-1 bg-gray-200 dark:bg-gray-700 rounded">Ctrl+D</kbd> Toggle Theme</div>
+                    <div><kbd class="px-2 py-1 bg-gray-200 dark:bg-gray-700 rounded">Ctrl+E</kbd> Export</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function themeManager() {
+            return {
+                darkMode: false,
+                init() {
+                    this.darkMode = localStorage.getItem('darkMode') === 'true' || 
+                                   (!localStorage.getItem('darkMode') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                },
+                toggleTheme() {
+                    this.darkMode = !this.darkMode;
+                    localStorage.setItem('darkMode', this.darkMode);
+                }
+            }
+        }
+
+        function todoApp() {
+            return {
+                newTask: '',
+                newTaskCategory: 'work',
+                newTaskPriority: 'medium',
+                newTaskDueDate: '',
+                tasks: [],
+                searchQuery: '',
+                filterCategory: '',
+                filterStatus: '',
+                showShortcuts: false,
+                sortable: null,
+                
+                init() {
+                    this.loadTasks();
+                    this.initSortable();
+                    this.initKeyboardShortcuts();
+                },
+                
+                get filteredTasks() {
+                    return this.tasks.filter(task => {
+                        const matchesSearch = task.text.toLowerCase().includes(this.searchQuery.toLowerCase());
+                        const matchesCategory = !this.filterCategory || task.category === this.filterCategory;
+                        const matchesStatus = !this.filterStatus || 
+                                            (this.filterStatus === 'completed' && task.completed) ||
+                                            (this.filterStatus === 'pending' && !task.completed);
+                        return matchesSearch && matchesCategory && matchesStatus;
+                    });
+                },
+                
+                get completedTasks() {
+                    return this.tasks.filter(task => task.completed).length;
+                },
+                
+                get pendingTasks() {
+                    return this.tasks.filter(task => !task.completed).length;
+                },
+                
+                get completionRate() {
+                    return this.tasks.length > 0 ? Math.round((this.completedTasks / this.tasks.length) * 100) : 0;
+                },
+                
+                addTask() {
+                    if (this.newTask.trim() === '') {
+                        this.showNotification('Please enter a task!', 'error');
+                        return;
+                    }
+                    
+                    this.tasks.push({
+                        id: Date.now(),
+                        text: this.newTask.trim(),
+                        completed: false,
+                        category: this.newTaskCategory,
+                        priority: this.newTaskPriority,
+                        dueDate: this.newTaskDueDate,
+                        createdAt: new Date().toISOString()
+                    });
+                    
+                    this.newTask = '';
+                    this.newTaskDueDate = '';
+                    this.saveTasks();
+                    this.showNotification('Task added successfully!', 'success');
+                },
+                
+                deleteTask(index) {
+                    const taskIndex = this.tasks.findIndex(task => task.id === this.filteredTasks[index].id);
+                    if (confirm('Are you sure you want to delete this task?')) {
+                        this.tasks.splice(taskIndex, 1);
+                        this.saveTasks();
+                        this.showNotification('Task deleted!', 'success');
+                    }
+                },
+                
+                editTask(index) {
+                    const task = this.filteredTasks[index];
+                    const taskIndex = this.tasks.findIndex(t => t.id === task.id);
+                    const updatedText = prompt('Edit your task:', task.text);
+                    
+                    if (updatedText !== null && updatedText.trim() !== '') {
+                        this.tasks[taskIndex].text = updatedText.trim();
+                        this.saveTasks();
+                        this.showNotification('Task updated!', 'success');
+                    } else if (updatedText !== null && updatedText.trim() === '') {
+                        this.showNotification('Task cannot be empty!', 'error');
+                    }
+                },
+                
+                formatDate(dateString) {
+                    if (!dateString) return '';
+                    return new Date(dateString).toLocaleDateString();
+                },
+                
+                isOverdue(dateString) {
+                    if (!dateString) return false;
+                    return new Date(dateString) < new Date().setHours(0,0,0,0);
+                },
+                
+                exportTasks() {
+                    const dataStr = JSON.stringify(this.tasks, null, 2);
+                    const dataBlob = new Blob([dataStr], {type: 'application/json'});
+                    const url = URL.createObjectURL(dataBlob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = `todo-tasks-${new Date().toISOString().split('T')[0]}.json`;
+                    link.click();
+                    this.showNotification('Tasks exported successfully!', 'success');
+                },
+                
+                importTasks(event) {
+                    const file = event.target.files[0];
+                    if (file) {
+                        const reader = new FileReader();
+                        reader.onload = (e) => {
+                            try {
+                                const importedTasks = JSON.parse(e.target.result);
+                                this.tasks = [...this.tasks, ...importedTasks];
+                                this.saveTasks();
+                                this.showNotification(`Imported ${importedTasks.length} tasks!`, 'success');
+                            } catch (error) {
+                                this.showNotification('Invalid file format!', 'error');
+                            }
+                        };
+                        reader.readAsText(file);
+                    }
+                },
+                
+                clearAllTasks() {
+                    if (confirm('Are you sure you want to delete all tasks? This cannot be undone.')) {
+                        this.tasks = [];
+                        this.saveTasks();
+                        this.showNotification('All tasks cleared!', 'success');
+                    }
+                },
+                
+                initSortable() {
+                    this.$nextTick(() => {
+                        const taskList = document.getElementById('task-list');
+                        if (taskList) {
+                            this.sortable = Sortable.create(taskList, {
+                                handle: '.drag-handle',
+                                animation: 150,
+                                onEnd: (evt) => {
+                                    const movedTask = this.filteredTasks[evt.oldIndex];
+                                    const oldIndex = this.tasks.findIndex(task => task.id === movedTask.id);
+                                    const newIndex = this.tasks.findIndex(task => task.id === this.filteredTasks[evt.newIndex].id);
+                                    
+                                    this.tasks.splice(oldIndex, 1);
+                                    this.tasks.splice(newIndex, 0, movedTask);
+                                    this.saveTasks();
+                                }
+                            });
+                        }
+                    });
+                },
+                
+                initKeyboardShortcuts() {
+                    document.addEventListener('keydown', (e) => {
+                        if (e.ctrlKey) {
+                            switch(e.key) {
+                                case 'Enter':
+                                    e.preventDefault();
+                                    this.addTask();
+                                    break;
+                                case '/':
+                                    e.preventDefault();
+                                    document.querySelector('input[placeholder="Search tasks..."]').focus();
+                                    break;
+                                case 'd':
+                                    e.preventDefault();
+                                    this.$root.toggleTheme();
+                                    break;
+                                case 'e':
+                                    e.preventDefault();
+                                    this.exportTasks();
+                                    break;
+                            }
+                        }
+                    });
+                },
+                
+                showNotification(message, type) {
+                    // Simple notification system
+                    const notification = document.createElement('div');
+                    notification.className = `fixed top-4 right-4 p-4 rounded-lg text-white z-50 slide-up ${
+                        type === 'success' ? 'bg-green-500' : 'bg-red-500'
+                    }`;
+                    notification.textContent = message;
+                    document.body.appendChild(notification);
+                    
+                    setTimeout(() => {
+                        notification.remove();
+                    }, 3000);
+                },
+                
+                saveTasks() {
+                    localStorage.setItem('todoTasks', JSON.stringify(this.tasks));
+                },
+                
+                loadTasks() {
+                    const savedTasks = localStorage.getItem('todoTasks');
+                    if (savedTasks) {
+                        this.tasks = JSON.parse(savedTasks);
+                    }
+                }
+            }
+        }
+    </script>
+</body>
+</html>
